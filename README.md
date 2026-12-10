@@ -14,6 +14,8 @@ Un sistema completo de punto de venta (POS) y recepción de pedidos automatizado
 - **El dueño contesta a mano:** si alguien escribe desde el móvil de la tienda en un chat, el bot se aparta de esa conversación hasta medianoche.
 - **Carta y agotados:** cada producto pedido se comprueba contra `productos.json` (elaborados + palabras de carne fresca). Lo desconocido se marca para revisar; lo agotado se avisa y no entra en el pedido. Los agotados se marcan desde el botón *Carta* del panel.
 - **Aviso de pedido listo:** al pulsar *Listo* en el panel, el cliente recibe un WhatsApp.
+- **Alérgenos en la etiqueta:** en `productos.json`, cada elaborado puede llevar `"alergenos": ["gluten", "huevo", "leche"]` (los 14 oficiales del Reglamento UE 1169/2011; `npm run verificar` avisa si alguno está mal escrito). La etiqueta del pedido añade una línea `ALERGENOS: …`. Un producto **sin** la lista no imprime nada: no apuntar nada NO significa «sin alérgenos». Si de verdad no tiene ninguno, se pone `"alergenos": []`.
+- **Reseña de Google:** con `RESENA_GOOGLE_URL` en `.env`, al marcar un pedido como *Recogido* el cliente recibe al día siguiente a las 11:00 (el domingo, el lunes) un WhatsApp pidiendo su opinión. Una sola vez por cliente (`resenas.json`), como mucho uno por minuto y nunca a quien está hablando con una persona. Vacío = apagado.
 - **Modo pruebas:** la impresión automática se puede desactivar desde el panel (franja roja mientras está apagada).
 - **Registros:** `logs/fallos_bot.jsonl` (warnings: mensajes que el bot no resolvió) y `logs/errores.jsonl` (errores técnicos), visibles en el panel en *Incidencias* e *Información para desarrolladores*.
 

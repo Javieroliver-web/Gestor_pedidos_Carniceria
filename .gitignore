@@ -16,6 +16,7 @@ orders.json
 config.json
 handoffs.json
 pending.json
+resenas.json
 
 # ── Archivos Temporales de Impresión ────────────────────────────────────
 # Ignoramos todos los tickets generados para el Bloc de notas / PowerShell

@@ -137,7 +137,12 @@ function checkItems(articulos) {
   for (const a of articulos) {
     const match = bestCatalogMatch(a.producto, products);
     if (match?.agotado) { agotados.push(match.nombre); continue; }
-    if (match || isFresh(a.producto, frescos)) { out.push({ ...a, ...(match ? { enCarta: match.nombre } : {}) }); continue; }
+    if (match || isFresh(a.producto, frescos)) {
+      // Los alérgenos van con el artículo hasta la etiqueta (src/alergenos.js), solo si Raúl los apuntó.
+      const deCarta = match ? { enCarta: match.nombre, ...(Array.isArray(match.alergenos) ? { alergenos: match.alergenos } : {}) } : {};
+      out.push({ ...a, ...deCarta });
+      continue;
+    }
     desconocidos.push(a.producto);
     out.push({ ...a, dudoso: true });
   }

@@ -5,6 +5,7 @@ const { exec, execFile } = require('child_process');
 const util = require('util');
 const execFilePromise = util.promisify(execFile);
 const { getPrinterName, getCurrentPrinter, getProfiles, SHOP_NAME } = require('../config');
+const { delPedido } = require('../alergenos');
 
 // opts.printerName / opts.profile permiten imprimir en otra impresora (p. ej. test)
 // sin tocar el estado global, que podría estar usando un pedido real en paralelo.
@@ -52,8 +53,8 @@ function fitLabel(text) {
   return { text: kept.join('\n'), size: MIN_SIZE };
 }
 
-async function printSquareLabel(order, pin, printerName) {
-  const now = new Date();
+// Texto de la etiqueta 76x76 (separado para poder probarlo sin impresora).
+function textoEtiqueta(order, pin, now = new Date()) {
   const fecha = now.toLocaleDateString('es-ES');
   const hora = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   const separator = ' - - - - - - - - - - - - - - - - ';
@@ -68,9 +69,15 @@ async function printSquareLabel(order, pin, printerName) {
     const cant = (item.cantidad || '??').padEnd(10, ' ');
     ticketText += ` * ${cant} ${item.producto}${item.dudoso ? ' (?)' : ''}\n`;
   }
+  // Solo si Raúl los ha apuntado en productos.json (src/alergenos.js): sin datos, nada.
+  const alergenos = delPedido(order.articulos);
+  if (alergenos.length) ticketText += `${separator}\n ALERGENOS: ${alergenos.join(', ')}\n`;
   ticketText += `${separator}\n   Indica tu PIN en mostrador.`;
+  return ticketText;
+}
 
-  const fitted = fitLabel(ticketText);
+async function printSquareLabel(order, pin, printerName) {
+  const fitted = fitLabel(textoEtiqueta(order, pin));
   const tempFilePath = path.join(__dirname, '..', '..', `ticket_${pin}_${Date.now()}.txt`);
   try {
     fs.writeFileSync(tempFilePath, fitted.text, 'utf8');
@@ -127,6 +134,8 @@ async function printA4(order, pin, printerName) {
     const cant = (item.cantidad || '??').padEnd(12, ' ');
     ticketText += `   ${cant} ${item.producto}${item.dudoso ? ' (?)' : ''}\n`;
   }
+  const alergenos = delPedido(order.articulos);
+  if (alergenos.length) ticketText += `\n   Contiene alérgenos: ${alergenos.join(', ')}\n`;
   ticketText += `\n   ${separator}\n   Gracias por su confianza.\n\n\n`;
 
   const tempFilePath = path.join(__dirname, '..', '..', `ticket_${pin}_A4_${Date.now()}.txt`);
@@ -152,4 +161,4 @@ function listWindowsPrinters() {
   });
 }
 
-module.exports = { printTicket, listWindowsPrinters, _fitLabel: fitLabel };
+module.exports = { printTicket, listWindowsPrinters, _fitLabel: fitLabel, _textoEtiqueta: textoEtiqueta };

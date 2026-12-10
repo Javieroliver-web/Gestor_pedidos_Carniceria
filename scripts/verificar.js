@@ -25,6 +25,10 @@ const ARCHIVOS = {
   'src/csrf.js': 'crearFrenoPanel',
   'src/limitador.js': 'crearLimitador',
   'src/services/modelUpdater.js': 'GestorModelo',
+  'src/alergenos.js': 'OFICIALES',
+  'src/resenas.js': 'RESENA_GOOGLE_URL',
+  'test/alergenos.test.js': 'delPedido',
+  'test/resenas.test.js': 'unaVezPorCliente',
 };
 
 let fallos = 0;
@@ -58,6 +62,19 @@ for (const rel of ['festivos.json', 'productos.json', 'config.json', 'orders.jso
   try { JSON.parse(fs.readFileSync(file, 'utf8')); }
   catch (e) { fallos++; console.log(`✖ ${rel.padEnd(32)} JSON DAÑADO: ${e.message}`); }
 }
+
+// Alérgenos mal escritos en productos.json (src/alergenos.js): no salen en la etiqueta.
+try {
+  const { normalizar } = require('../src/alergenos');
+  const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'productos.json'), 'utf8'));
+  for (const p of (cat.categorias || []).flatMap(c => c.productos || [])) {
+    const { desconocidos } = normalizar(p.alergenos);
+    if (desconocidos.length) {
+      fallos++;
+      console.log(`✖ ${'productos.json'.padEnd(32)} «${p.nombre}»: alérgeno no oficial ${desconocidos.join(', ')}`);
+    }
+  }
+} catch { /* productos.json dañado: ya se avisa arriba */ }
 
 console.log(fallos ? `\n${fallos} problema(s). Corrígelos antes de arrancar el bot.` : '\nTodo correcto. Siguiente paso: npm test');
 process.exit(fallos ? 1 : 0);

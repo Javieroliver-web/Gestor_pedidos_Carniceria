@@ -22,6 +22,7 @@ const { writeJsonAtomic, readJson } = require('./src/storage');
 const { protegerPanel } = require('./src/panelAuth');
 const { crearFrenoPanel } = require('./src/csrf');
 const { crearLimitador } = require('./src/limitador');
+const { Resenas } = require('./src/resenas');
 
 // Freno a quien manda muchísimos mensajes (cada uno gasta cupo de Groq): al
 // pasarse pasa a una persona, que no imprime nada, en vez de seguir creando
@@ -92,6 +93,30 @@ function isInHandoff(sender) {
   const h = handoffs.get(sender);
   return Boolean(h && new Date(h.hasta).getTime() > Date.now());
 }
+
+// ── Reseña de Google al día siguiente de recoger (src/resenas.js) ─────────────
+// Apagado sin RESENA_GOOGLE_URL en .env. Una por cliente para siempre y, como
+// mucho, una por minuto. A quien está hablando con una persona no se le escribe
+// (se queda para la siguiente vuelta).
+const resenas = new Resenas({ file: path.join(__dirname, 'resenas.json'), log });
+if (resenas.activa) log('INFO', 'Reseñas de Google: activadas (un mensaje al día siguiente de recoger).');
+let enviandoResena = false;
+async function mandarResenaPendiente() {
+  if (enviandoResena || waState !== 'CONNECTED') return;
+  const siguiente = resenas.vencidas().find(v => !isInHandoff(v.sender));
+  if (!siguiente) return;
+  enviandoResena = true;
+  try {
+    const ok = await reply({ chatId: siguiente.chatId }, resenas.mensaje(), { phone: siguiente.sender });
+    resenas.marcar(siguiente.sender, ok);
+    log('RESEÑA', `${siguiente.sender} (pedido ${siguiente.pin}): ${ok ? 'pedida' : 'falló, se reintenta mañana'}`);
+  } catch (e) {
+    log('ERROR', `Reseña: ${e.message}`);
+  } finally {
+    enviandoResena = false;
+  }
+}
+setInterval(mandarResenaPendiente, 60 * 1000);
 
 /** Pasa el cliente a una persona. Si replyText es null no se envía nada al cliente. */
 async function startHandoff(who, target, motivo, texto, replyText = MSG.relevo, categoria = 'consulta') {
@@ -179,6 +204,8 @@ app.post('/api/orders/:id/done', (req, res) => {
   saveOrders(orders); broadcast('order_updated', o);
   log('WEB', `Pedido ${o.pin} → RECOGIDO`);
   res.json(o);
+  try { if (resenas.programar(o)) log('RESEÑA', `Pedido ${o.pin}: reseña programada para mañana.`); }
+  catch (e) { log('ERROR', `Reseña: no se pudo programar (${e.message})`); }
 });
 
 app.post('/api/orders/:id/discard', (req, res) => {
